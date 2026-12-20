@@ -28,3 +28,7 @@ click **Take off**.
 - `game/index.html` — the whole game (terrain, flight model, HUD, rendering)
 - `screenshots/` — 4 real renders (chase, cockpit, ring, runway approach)
 - `main.ts`, `vendor/makefun-game.ts` (kit copy, unchanged), `LICENSE` (MIT)
+
+[![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261220-1200/ZhangHaozhi001/skyline-courier-flight/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard)
+[![reward](https://make.fun/badge/best-flight-game-20261220-1200/ZhangHaozhi001/skyline-courier-flight/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200)
