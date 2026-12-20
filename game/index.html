@@ -69,7 +69,10 @@ const RUNWAY={x:-4200,z:5200,len:1500,wid:90,hdg:270};
 const RINGS=[];
 (function(){const pts=[[0,-900,430],[-900,-2100,560],[-2100,-3000,760],[-3400,-2600,640],
  [-4100,-900,520],[-3600,700,470],[-4500,2200,430],[-4300,3900,330]];
- pts.forEach((p,i)=>RINGS.push({x:p[0],z:p[1],y:p[2],r:95,done:false,idx:i}));})();
+ pts.forEach((p,i)=>{const prev=i===0?[900,1500]:pts[i-1];
+  // ring plane faces the incoming course, so it reads as a gate to thread
+  const ang=Math.atan2(p[0]-prev[0],-(p[1]-prev[1]));
+  RINGS.push({x:p[0],z:p[1],y:p[2],r:95,done:false,idx:i,ang});});})();
 const TREES=[];let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
 for(let i=0;i<900;i++){const x=(rnd()-0.5)*15000,z=(rnd()-0.5)*15000;const h=terrainH(x,z);
  if(h<330&&Math.abs(x-RUNWAY.x)>260)TREES.push({x,z,h,s:14+rnd()*22});}
@@ -151,7 +154,10 @@ function step(dt){
  if(S.y<=gh+4){
    if(onRwy&&S.ring>=RINGS.length&&Math.abs(S.pitch)<9&&S.spd<118){
      const bonus=S.spd<95?1500:700;S.score+=bonus;S.landed=true;S.mode='done';
-     flash('Touchdown! Landing bonus +'+bonus+' — final score '+S.score+'  (R to fly again)');
+     let best=0;try{best=+localStorage.getItem('skylineBest')||0;
+       if(S.score>best){best=S.score;localStorage.setItem('skylineBest',best);}}catch(e){}
+     flash('Touchdown! Landing bonus +'+bonus+' — final score '+S.score
+       +(best?' · best '+best:'')+'  (R to fly again)');
    }else if(onRwy&&S.ring<RINGS.length){S.y=gh+4;S.pitch=Math.max(S.pitch,2);flash('Not yet — finish the rings first!');}
    else{S.mode='done';flash('You clipped the terrain. Score '+S.score+' — press R to retry');}
  }
@@ -231,7 +237,7 @@ function draw(){
    ctx.shadowColor=next?'#ffb300':'transparent';ctx.shadowBlur=next?16:0;
    ctx.beginPath();let started=false;
    for(let a=0;a<=36;a++){const t=a/36*Math.PI*2;
-     const px=r.x+Math.cos(t)*r.r*Math.cos(S.hdg*D2R),pz=r.z+Math.cos(t)*r.r*Math.sin(S.hdg*D2R);
+     const px=r.x+Math.cos(t)*r.r*Math.cos(r.ang),pz=r.z+Math.cos(t)*r.r*Math.sin(r.ang);
      const p=project(cam,px,r.y+Math.sin(t)*r.r,pz);
      if(!p){started=false;continue;}
      started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true;}
@@ -325,7 +331,20 @@ function updateHud(){
   $('distLbl').textContent='runway '+Math.round(Math.hypot(S.x-RUNWAY.x,S.z-RUNWAY.z))+' m · under 95 kt for bonus';}
  $('msg').textContent=S.msgT>0?S.msg:(S.paused?'PAUSED — P to resume':'');
  const gh=terrainH(S.x,S.z);
- $('warn').textContent=S.mode==='fly'?(S.spd<66?'⚠ STALL — nose down, add power':(S.y-gh<90&&S.ring<RINGS.length?'⚠ TERRAIN':'')):'';
+ let warn='';
+ if(S.mode==='fly'){
+   if(S.spd<66)warn='⚠ STALL — nose down, add power';
+   else if(S.ring>=RINGS.length){
+     // glide-slope aid: ideal 3° path to the Runway 27 threshold
+     const dx=S.x-(RUNWAY.x+RUNWAY.len/2),dz=S.z-RUNWAY.z;
+     const dist=Math.hypot(dx,dz),ideal=22+dist*Math.tan(3*D2R);
+     const dev=S.y-ideal,lat=dz;
+     if(dist<3200)warn=(Math.abs(dev)<28?'● ON GLIDE':dev>0?'▼ HIGH — descend':'▲ LOW — climb')
+       +(Math.abs(lat)>70?(lat>0?' · LEFT of centreline':' · RIGHT of centreline'):' · lined up');
+   }
+   else if(S.y-gh<90)warn='⚠ TERRAIN';
+ }
+ $('warn').textContent=warn;
 }
 let last=performance.now();
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
